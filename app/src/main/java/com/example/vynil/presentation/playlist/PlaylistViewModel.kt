@@ -3,6 +3,8 @@ package com.example.vynil.presentation.playlist
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.vynil.core.playback.PlaybackController
+import com.example.vynil.domain.model.Song
 import com.example.vynil.domain.usecase.music.GetLocalSongsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,11 +15,20 @@ import javax.inject.Inject
 
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
-    private val getLocalSongs: GetLocalSongsUseCase
+    private val getLocalSongs: GetLocalSongsUseCase,
+    private val playbackController: PlaybackController
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlaylistUiState())
     val uiState = _uiState.asStateFlow()
+
+    fun onSongSelected(song: Song) {
+        val songs = _uiState.value.songs
+        val index = songs.indexOfFirst { it.id == song.id }
+        if (index >= 0) {
+            playbackController.play(songs, index)
+        }
+    }
 
     companion object {
         private const val TAG = "PlaylistViewModel"
