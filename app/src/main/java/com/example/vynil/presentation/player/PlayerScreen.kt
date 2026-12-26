@@ -1,1 +1,320 @@
 package com.example.vynil.presentation.player
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
+
+@Composable
+fun PlayerRoute(
+    onBackClick: () -> Unit,
+    viewModel: PlayerViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    PlayerScreen(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onTogglePlayPause = viewModel::onTogglePlayPause,
+        onSkipNext = viewModel::onSkipNext,
+        onSkipPrevious = viewModel::onSkipPrevious,
+        onSeekTo = viewModel::onSeekTo
+    )
+}
+
+@Composable
+fun PlayerScreen(
+    uiState: PlayerUiState,
+    onBackClick: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    onSeekTo: (Long) -> Unit
+) {
+    val song = uiState.song
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Voltar"
+                )
+            }
+            Text(
+                text = "Tocando agora",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        if (song == null) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Nenhuma música em reprodução.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+            return
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        AlbumArtwork(
+            artworkUri = song.artworkUri,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .padding(horizontal = 40.dp)
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = song.artist,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = song.album,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        var isSeeking by remember { mutableStateOf(false) }
+        var seekPosition by remember { mutableStateOf(0L) }
+        val maxDuration = uiState.duration.coerceAtLeast(1L)
+        val displayedPosition = if (isSeeking) seekPosition else uiState.currentPosition
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Slider(
+                value = displayedPosition.toFloat().coerceIn(0f, maxDuration.toFloat()),
+                onValueChange = { value ->
+                    isSeeking = true
+                    seekPosition = value.toLong()
+                },
+                onValueChangeFinished = {
+                    onSeekTo(seekPosition)
+                    isSeeking = false
+                },
+                valueRange = 0f..maxDuration.toFloat()
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = formatDuration(displayedPosition),
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    text = formatDuration(uiState.duration),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+
+        if (uiState.error != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = uiState.error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            IconButton(onClick = onSkipPrevious) {
+                Icon(
+                    imageVector = Icons.Default.SkipPrevious,
+                    contentDescription = "Música anterior",
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+
+            FloatingActionButton(
+                onClick = onTogglePlayPause,
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(
+                    imageVector = if (uiState.isPlaying) {
+                        Icons.Default.Pause
+                    } else {
+                        Icons.Default.PlayArrow
+                    },
+                    contentDescription = if (uiState.isPlaying) "Pausar" else "Reproduzir",
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            IconButton(onClick = onSkipNext) {
+                Icon(
+                    imageVector = Icons.Default.SkipNext,
+                    contentDescription = "Próxima música",
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumArtwork(
+    artworkUri: String?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var artwork by remember(artworkUri) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(artworkUri) {
+        artwork = artworkUri?.let { uri ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri.toUri())?.use { stream ->
+                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        val bitmap = artwork
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = bitmap,
+                contentDescription = "Capa do álbum",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+            )
+        } else {
+            VinylPlaceholder(modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun VinylPlaceholder(modifier: Modifier = Modifier) {
+    val labelColor = MaterialTheme.colorScheme.primary
+    Canvas(modifier = modifier.clip(CircleShape)) {
+        val radius = size.minDimension / 2f
+        val discColor = Color(0xFF1C1B1F)
+        val grooveColor = Color(0xFF3A3742)
+
+        drawCircle(color = discColor, radius = radius)
+        for (groove in 1..6) {
+            drawCircle(
+                color = grooveColor,
+                radius = radius * (0.36f + groove * 0.09f),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+        drawCircle(color = labelColor, radius = radius * 0.3f)
+        drawCircle(color = discColor, radius = radius * 0.06f)
+    }
+}
+
+internal fun formatDuration(durationMs: Long): String {
+    val totalSeconds = TimeUnit.MILLISECONDS.toSeconds(durationMs.coerceAtLeast(0L))
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
+}
