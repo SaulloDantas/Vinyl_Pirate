@@ -83,6 +83,7 @@ class FakePlaylistRepository(
     val deletedIds = mutableListOf<Long>()
     val addedPairs = mutableListOf<Pair<Long, Long>>()
     val removedPairs = mutableListOf<Pair<Long, Long>>()
+    val removedFromAllSongIds = mutableListOf<Long>()
 
     override fun getPlaylists(): Flow<List<Playlist>> = playlists.asStateFlow()
 
@@ -134,6 +135,7 @@ class FakePlaylistRepository(
 
     override suspend fun removeSongFromAllPlaylists(songId: Long) {
         removeError?.let { throw it }
+        removedFromAllSongIds += songId
         playlistSongIds.values.forEach { it.remove(songId) }
     }
 
