@@ -177,6 +177,51 @@ class PlaybackController @Inject constructor(
         _state.update { it.copy(currentPosition = position) }
     }
 
+    /** Atualiza a fila de reprodução após a exclusão de músicas do dispositivo. */
+    fun refreshAfterSongsDeleted(deletedIds: Set<Long>) {
+        if (deletedIds.isEmpty()) return
+        val current = _state.value
+        val remaining = current.songs.filterNot { it.id in deletedIds }
+        val currentSongDeleted = current.currentSong?.id in deletedIds
+
+        if (currentSongDeleted) {
+            if (remaining.isEmpty()) {
+                stopProgressUpdates()
+                player.stop()
+                player.clearMediaItems()
+                _state.update {
+                    it.copy(
+                        songs = emptyList(),
+                        currentIndex = 0,
+                        isPlaying = false,
+                        currentPosition = 0L,
+                        duration = 0L
+                    )
+                }
+            } else {
+                val nextIndex = current.currentIndex.coerceIn(remaining.indices)
+                play(remaining, nextIndex)
+                return
+            }
+        } else if (current.songs.size != remaining.size) {
+            val index = current.currentIndex.coerceIn(remaining.indices)
+            val position = player.currentPosition.coerceAtLeast(0L)
+            player.setMediaItems(remaining.map { it.toMediaItem() }, index, position)
+            player.prepare()
+            player.playWhenReady = current.isPlaying
+            _state.update {
+                it.copy(
+                    songs = remaining,
+                    currentIndex = index,
+                    currentPosition = position
+                )
+            }
+        }
+
+        updateState()
+        refreshWidgetIfNeeded()
+    }
+
     private fun playFromWidget() {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
