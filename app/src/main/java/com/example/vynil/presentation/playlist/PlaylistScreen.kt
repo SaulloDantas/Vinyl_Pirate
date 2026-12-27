@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -124,6 +125,16 @@ fun PlaylistRoute(
         }
     }
 
+    val deleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            viewModel.onSongsDeleted()
+        } else {
+            viewModel.cancelDelete()
+        }
+    }
+
     LaunchedEffect(playlistId) {
         viewModel.loadPlaylist(playlistId)
     }
@@ -195,7 +206,15 @@ fun PlaylistRoute(
         onConfirmDeletePlaylist = {
             viewModel.deletePlaylist()
             onPlaylistDeleted()
-        }
+        },
+        onRequestDeleteSong = { song ->
+            val pendingIntent = viewModel.requestDeleteSong(song)
+            if (pendingIntent != null) {
+                deleteLauncher.launch(IntentSenderRequest.Builder(pendingIntent).build())
+            }
+        },
+        onConfirmLegacyDelete = viewModel::confirmLegacyDelete,
+        onCancelDelete = viewModel::cancelDelete
     )
 }
 
@@ -221,7 +240,10 @@ fun PlaylistScreen(
     onSaveEdits: () -> Unit,
     onCloseAddSongsDialog: () -> Unit,
     onCloseDeleteDialog: () -> Unit,
-    onConfirmDeletePlaylist: () -> Unit
+    onConfirmDeletePlaylist: () -> Unit,
+    onRequestDeleteSong: (Song) -> Unit,
+    onConfirmLegacyDelete: () -> Unit,
+    onCancelDelete: () -> Unit
 ) {
     val isCustomPlaylist = uiState.playlistId != null
 
@@ -378,8 +400,20 @@ fun PlaylistScreen(
                                 onClick = { onSongClick(song) },
                                 menuItems = buildList {
                                     if (isCustomPlaylist) {
-                                        add("Remover da playlist" to { onRemoveSongFromPlaylist(song.id) })
+                                        add(
+                                            SongMenuItem(
+                                                label = "Remover da playlist",
+                                                onClick = { onRemoveSongFromPlaylist(song.id) }
+                                            )
+                                        )
                                     }
+                                    add(
+                                        SongMenuItem(
+                                            label = "Excluir do celular",
+                                            destructive = true,
+                                            onClick = { onRequestDeleteSong(song) }
+                                        )
+                                    )
                                 }
                             )
                         }
@@ -440,6 +474,26 @@ fun PlaylistScreen(
                 TextButton(onClick = onCloseDeleteDialog) {
                     Text("Cancelar")
                 }
+            }
+        )
+    }
+
+    if (uiState.showLegacyDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text("Excluir música do dispositivo?") },
+            text = {
+                Text(
+                    "\"${uiState.pendingDeleteSong?.title}\" será apagada permanentemente do celular e removida de todas as playlists."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirmLegacyDelete) {
+                    Text("Excluir", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelDelete) { Text("Cancelar") }
             }
         )
     }
@@ -541,13 +595,19 @@ private fun HeaderSection(
     }
 }
 
+private data class SongMenuItem(
+    val label: String,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit
+)
+
 @Composable
 private fun SpotifySongRowItem(
     index: Int,
     song: Song,
     isPlaying: Boolean,
     onClick: () -> Unit,
-    menuItems: List<Pair<String, () -> Unit>> = emptyList()
+    menuItems: List<SongMenuItem> = emptyList()
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -602,12 +662,21 @@ private fun SpotifySongRowItem(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
-                    menuItems.forEach { (label, action) ->
+                    menuItems.forEach { item ->
                         DropdownMenuItem(
-                            text = { Text(label) },
+                            text = {
+                                Text(
+                                    text = item.label,
+                                    color = if (item.destructive) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                            },
                             onClick = {
                                 menuExpanded = false
-                                action()
+                                item.onClick()
                             }
                         )
                     }
