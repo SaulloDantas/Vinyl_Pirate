@@ -8,10 +8,12 @@ import androidx.navigation.compose.rememberNavController
 import com.example.vynil.presentation.home.HomeRoute
 import com.example.vynil.presentation.player.PlayerRoute
 import com.example.vynil.presentation.playlist.PlaylistRoute
+import com.example.vynil.presentation.songs.AllSongsRoute
 
 private object VynilDestination {
     const val HOME = "home"
     const val PLAYLIST = "playlist"
+    const val ALL_SONGS = "all_songs"
     const val PLAYER = "player"
 }
 
@@ -53,6 +55,14 @@ fun VynilNavHost(
                 },
                 onOpenPlayer = { navController.navigate(VynilDestination.PLAYER) },
                 onPlaylistDeleted = { navController.popBackStack() }
+            )
+        }
+
+        composable(VynilDestination.ALL_SONGS) {
+            AllSongsRoute(
+                onOpenPlayer = {
+                    navController.navigate(VynilDestination.PLAYER)
+                }
             )
         }
 
