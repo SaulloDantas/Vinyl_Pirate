@@ -10,25 +10,52 @@ import com.example.vynil.MainActivity
 import com.example.vynil.R
 import com.example.vynil.domain.model.Song
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 object VynilWidgetUpdater {
 
     fun updateAllWidgets(context: Context) {
         val appContext = context.applicationContext
-        val controller = EntryPointAccessors.fromApplication(
+        val entryPoint = EntryPointAccessors.fromApplication(
             appContext,
             PlaybackEntryPoint::class.java
-        ).playbackController()
-        val state = controller.state.value
+        )
+        val widgetEnabled = runBlocking {
+            withContext(Dispatchers.IO) {
+                entryPoint.settingsPreferences().widgetEnabled.first()
+            }
+        }
 
         val appWidgetManager = AppWidgetManager.getInstance(appContext)
         val widgetIds = appWidgetManager.getAppWidgetIds(
             ComponentName(appContext, VynilHomeWidgetProvider::class.java)
         )
-        val views = buildRemoteViews(appContext, state.currentSong, state.isPlaying)
+        if (widgetIds.isEmpty()) return
+
+        val views = if (widgetEnabled) {
+            val state = entryPoint.playbackController().state.value
+            buildRemoteViews(appContext, state.currentSong, state.isPlaying)
+        } else {
+            buildDisabledRemoteViews(appContext)
+        }
 
         for (widgetId in widgetIds) {
             appWidgetManager.updateAppWidget(widgetId, views)
+        }
+    }
+
+    private fun buildDisabledRemoteViews(context: Context): RemoteViews {
+        return RemoteViews(context.packageName, R.layout.widget_home).apply {
+            setTextViewText(R.id.widget_title, "Widget desativado")
+            setTextViewText(R.id.widget_artist, "Ative nas configurações do Vynil")
+            setImageViewResource(R.id.widget_play_pause, R.drawable.widget_ic_play)
+            setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
+            setOnClickPendingIntent(R.id.widget_play_pause, openAppPendingIntent(context))
+            setOnClickPendingIntent(R.id.widget_previous, openAppPendingIntent(context))
+            setOnClickPendingIntent(R.id.widget_next, openAppPendingIntent(context))
         }
     }
 

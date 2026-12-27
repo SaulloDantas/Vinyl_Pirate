@@ -9,6 +9,7 @@ import com.example.vynil.presentation.home.HomeRoute
 import com.example.vynil.presentation.player.PlayerRoute
 import com.example.vynil.presentation.playlist.PlaylistRoute
 import com.example.vynil.presentation.playlists.PlaylistsRoute
+import com.example.vynil.presentation.settings.SettingsRoute
 import com.example.vynil.presentation.songs.AllSongsRoute
 
 private object VynilDestination {
@@ -16,6 +17,7 @@ private object VynilDestination {
     const val PLAYLISTS = "playlists"
     const val PLAYLIST = "playlist"
     const val ALL_SONGS = "all_songs"
+    const val SETTINGS = "settings"
     const val PLAYER = "player"
 }
 
@@ -40,7 +42,16 @@ fun VynilNavHost(
                 },
                 onOpenPlaylist = { playlistId ->
                     navController.navigate("${VynilDestination.PLAYLIST}/$playlistId")
+                },
+                onNavigateToSettings = {
+                    navController.navigate(VynilDestination.SETTINGS)
                 }
+            )
+        }
+
+        composable(VynilDestination.SETTINGS) {
+            SettingsRoute(
+                onBackClick = { navController.popBackStack() }
             )
         }
 
