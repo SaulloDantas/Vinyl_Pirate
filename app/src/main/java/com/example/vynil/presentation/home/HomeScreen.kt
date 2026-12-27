@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,6 +70,7 @@ fun HomeRoute(
     onNavigateToPlayer: () -> Unit,
     onNavigateToAllSongs: () -> Unit = {},
     onOpenPlaylist: (Long) -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -110,6 +112,7 @@ fun HomeRoute(
         onNavigateToPlayer = onNavigateToPlayer,
         onNavigateToAllSongs = onNavigateToAllSongs,
         onOpenPlaylist = onOpenPlaylist,
+        onNavigateToSettings = onNavigateToSettings,
         onSongClick = { song -> viewModel.onPlaySong(song) },
         onTogglePlayPause = { viewModel.onTogglePlayPause() },
         onOpenCreatePlaylist = { viewModel.openCreatePlaylistDialog() },
@@ -129,6 +132,7 @@ fun HomeScreen(
     onNavigateToPlayer: () -> Unit,
     onNavigateToAllSongs: () -> Unit,
     onOpenPlaylist: (Long) -> Unit,
+    onNavigateToSettings: () -> Unit,
     onSongClick: (Song) -> Unit,
     onTogglePlayPause: () -> Unit,
     onOpenCreatePlaylist: () -> Unit,
@@ -175,6 +179,14 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.LibraryMusic,
                             contentDescription = "Ir para Biblioteca",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Configurações",
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
