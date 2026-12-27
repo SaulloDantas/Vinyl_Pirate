@@ -155,7 +155,7 @@ fun HomeScreen(
             ) {
                 Column {
                     Text(
-                        text = "Vynil Player",
+                        text = "Vinyl Pirate",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
