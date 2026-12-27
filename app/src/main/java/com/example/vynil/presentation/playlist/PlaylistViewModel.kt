@@ -1,10 +1,12 @@
 package com.example.vynil.presentation.playlist
 
+import android.app.PendingIntent
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.vynil.core.playback.PlaybackController
 import com.example.vynil.domain.model.Song
+import com.example.vynil.domain.repository.MusicRepository
 import com.example.vynil.domain.repository.PlaylistRepository
 import com.example.vynil.domain.usecase.music.GetLocalSongsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
     private val getLocalSongs: GetLocalSongsUseCase,
+    private val musicRepository: MusicRepository,
     private val playlistRepository: PlaylistRepository,
     private val playbackController: PlaybackController
 ) : ViewModel() {
@@ -213,6 +216,54 @@ class PlaylistViewModel @Inject constructor(
                 _uiState.update { it.copy(error = "Não foi possível excluir a playlist.") }
             }
         }
+    }
+
+    /** Retorna um PendingIntent (API 30+) para o diálogo do sistema, ou null para exclusão legada. */
+    fun requestDeleteSong(song: Song): PendingIntent? {
+        val request = musicRepository.createDeleteRequest(song)
+        _uiState.update {
+            it.copy(
+                pendingDeleteSong = song,
+                showLegacyDeleteDialog = request == null
+            )
+        }
+        return request
+    }
+
+    fun confirmLegacyDelete() {
+        val song = _uiState.value.pendingDeleteSong ?: return
+        viewModelScope.launch {
+            val deleted = musicRepository.deleteSongLegacy(song)
+            if (deleted) {
+                onSongsDeleted()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível excluir a música. Verifique a permissão de gravação.",
+                        pendingDeleteSong = null,
+                        showLegacyDeleteDialog = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun onSongsDeleted() {
+        val song = _uiState.value.pendingDeleteSong ?: return
+        viewModelScope.launch {
+            runCatching {
+                playlistRepository.removeSongFromAllPlaylists(song.id)
+            }
+            playbackController.refreshAfterSongsDeleted(setOf(song.id))
+            _uiState.update {
+                it.copy(pendingDeleteSong = null, showLegacyDeleteDialog = false)
+            }
+            loadSongs()
+        }
+    }
+
+    fun cancelDelete() {
+        _uiState.update { it.copy(pendingDeleteSong = null, showLegacyDeleteDialog = false) }
     }
 
     companion object {

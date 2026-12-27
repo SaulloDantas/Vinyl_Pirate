@@ -17,5 +17,7 @@ data class PlaylistUiState(
     val editedPlaylistName: String = "",
     val editedPlaylistDescription: String = "",
     val showAddSongsDialog: Boolean = false,
-    val showDeletePlaylistDialog: Boolean = false
+    val showDeletePlaylistDialog: Boolean = false,
+    val pendingDeleteSong: Song? = null,
+    val showLegacyDeleteDialog: Boolean = false
 )
