@@ -67,6 +67,8 @@ import java.util.concurrent.TimeUnit
 fun HomeRoute(
     onNavigateToLibrary: () -> Unit,
     onNavigateToPlayer: () -> Unit,
+    onNavigateToAllSongs: () -> Unit = {},
+    onOpenPlaylist: (Long) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -106,6 +108,8 @@ fun HomeRoute(
         onRequestPermission = { permissionLauncher.launch(permission) },
         onNavigateToLibrary = onNavigateToLibrary,
         onNavigateToPlayer = onNavigateToPlayer,
+        onNavigateToAllSongs = onNavigateToAllSongs,
+        onOpenPlaylist = onOpenPlaylist,
         onSongClick = { song -> viewModel.onPlaySong(song) },
         onTogglePlayPause = { viewModel.onTogglePlayPause() },
         onOpenCreatePlaylist = { viewModel.openCreatePlaylistDialog() },
@@ -123,6 +127,8 @@ fun HomeScreen(
     onRequestPermission: () -> Unit,
     onNavigateToLibrary: () -> Unit,
     onNavigateToPlayer: () -> Unit,
+    onNavigateToAllSongs: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
     onSongClick: (Song) -> Unit,
     onTogglePlayPause: () -> Unit,
     onOpenCreatePlaylist: () -> Unit,
@@ -225,7 +231,8 @@ fun HomeScreen(
                             Text(
                                 text = "Minhas Playlists",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { onNavigateToLibrary() }
                             )
 
                             Text(
@@ -247,7 +254,10 @@ fun HomeScreen(
                             }
 
                             items(uiState.playlists, key = { it.id }) { playlist ->
-                                PlaylistCard(playlist = playlist)
+                                PlaylistCard(
+                                    playlist = playlist,
+                                    onClick = { onOpenPlaylist(playlist.id) }
+                                )
                             }
                         }
                     }
@@ -255,11 +265,23 @@ fun HomeScreen(
 
                 // Seção: Músicas Recentes
                 item {
-                    Text(
-                        text = "Músicas Locais",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Músicas Locais",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Ver todas",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { onNavigateToAllSongs() }
+                        )
+                    }
                 }
 
                 if (uiState.recentSongs.isEmpty()) {
@@ -348,9 +370,11 @@ private fun AddPlaylistCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlaylistCard(playlist: Playlist) {
+private fun PlaylistCard(playlist: Playlist, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.size(width = 140.dp, height = 120.dp),
+        modifier = Modifier
+            .size(width = 140.dp, height = 120.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
