@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Vynil"
+rootProject.name = "Vinyl Pirate"
 include(":app")
  
