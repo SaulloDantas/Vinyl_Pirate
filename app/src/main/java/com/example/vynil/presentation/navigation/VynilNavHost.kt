@@ -36,9 +36,23 @@ fun VynilNavHost(
 
         composable(VynilDestination.PLAYLIST) {
             PlaylistRoute(
+                onBackClick = { navController.popBackStack() },
                 onSongClick = {
                     navController.navigate(VynilDestination.PLAYER)
                 }
+            )
+        }
+
+        composable("${VynilDestination.PLAYLIST}/{playlistId}") { backStackEntry ->
+            val playlistId = backStackEntry.arguments?.getString("playlistId")?.toLongOrNull()
+            PlaylistRoute(
+                playlistId = playlistId,
+                onBackClick = { navController.popBackStack() },
+                onSongClick = {
+                    navController.navigate(VynilDestination.PLAYER)
+                },
+                onOpenPlayer = { navController.navigate(VynilDestination.PLAYER) },
+                onPlaylistDeleted = { navController.popBackStack() }
             )
         }
 
