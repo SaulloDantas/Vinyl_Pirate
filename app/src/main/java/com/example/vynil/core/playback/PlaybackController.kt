@@ -83,15 +83,26 @@ class PlaybackController @Inject constructor(
                 }
             }
 
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                updateState()
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 stopProgressUpdates()
-                _state.update {
-                    it.copy(
-                        isPlaying = false,
-                        error = "Não foi possível reproduzir esta música."
-                    )
+                if (player.hasNextMediaItem()) {
+                    _state.update { it.copy(error = "Música inacessível ou corrompida. Avançando...") }
+                    player.seekToNext()
+                    player.prepare()
+                    player.playWhenReady = true
+                } else {
+                    _state.update {
+                        it.copy(
+                            isPlaying = false,
+                            error = "Não foi possível reproduzir esta música."
+                        )
+                    }
+                    refreshWidgetIfNeeded()
                 }
-                refreshWidgetIfNeeded()
             }
         })
     }
