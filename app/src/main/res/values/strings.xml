@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">Vynil Pirate</string>
+    <string name="vynil_notification_channel">Reprodução de música</string>
+    <string name="vynil_notification_playing">Reproduzindo música</string>
+    <string name="widget_title_default">Vynil Pirate</string>
+    <string name="widget_subtitle_default">Toque uma música para começar</string>
+    <string name="widget_play_description">Reproduzir ou pausar</string>
+    <string name="widget_previous_description">Música anterior</string>
+    <string name="widget_next_description">Próxima música</string>
+    <string name="widget_open_description">Abrir Vynil Pirate</string>
 </resources>
