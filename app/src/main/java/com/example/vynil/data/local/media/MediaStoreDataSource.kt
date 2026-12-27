@@ -20,13 +20,16 @@ class MediaStoreDataSource @Inject constructor(
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.ALBUM_ID
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.SIZE
         )
 
         // IS_MUSIC pode ser 0/NULL em arquivos fora de Music/ (Downloads, pastas
         // personalizadas, cartão SD) em alguns fabricantes. Por isso listamos todo
-        // áudio visível e excluímos apenas sons do sistema.
+        // áudio visível e excluímos apenas sons do sistema e arquivos vazios/inválidos.
         val selection = listOf(
+            "${MediaStore.Audio.Media.DURATION} >= 1000",
+            "${MediaStore.Audio.Media.SIZE} > 0",
             "COALESCE(${MediaStore.Audio.Media.IS_RINGTONE}, 0) = 0",
             "COALESCE(${MediaStore.Audio.Media.IS_NOTIFICATION}, 0) = 0",
             "COALESCE(${MediaStore.Audio.Media.IS_ALARM}, 0) = 0"
@@ -72,11 +75,16 @@ class MediaStoreDataSource @Inject constructor(
                 val id = cursor.getLong(idColumn)
                 val albumId = cursor.getLong(albumIdColumn)
 
-                val songUri = ContentUris
-                    .withAppendedId(collection, id )
+                val songUri = ContentUris.withAppendedId(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    id
+                )
 
                 val artworkUri = if (albumId > 0) {
-                    "content://media/external/audio/albumart/$albumId".toUri().toString()
+                    ContentUris.withAppendedId(
+                        "content://media/external/audio/albumart".toUri(),
+                        albumId
+                    ).toString()
                 } else {
                     null
                 }
