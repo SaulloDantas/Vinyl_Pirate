@@ -50,7 +50,7 @@ object VynilWidgetUpdater {
     private fun buildDisabledRemoteViews(context: Context): RemoteViews {
         return RemoteViews(context.packageName, R.layout.widget_home).apply {
             setTextViewText(R.id.widget_title, "Widget desativado")
-            setTextViewText(R.id.widget_artist, "Ative nas configurações do Vynil")
+            setTextViewText(R.id.widget_artist, "Ative nas configurações do Vinyl Pirate")
             setImageViewResource(R.id.widget_play_pause, R.drawable.widget_ic_play)
             setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context))
             setOnClickPendingIntent(R.id.widget_play_pause, openAppPendingIntent(context))

@@ -292,7 +292,7 @@ fun SettingsScreen(
 
             item {
                 Text(
-                    text = "Vynil Player • Músicas locais",
+                    text = "Vinyl Pirate • Músicas locais",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp)
