@@ -11,13 +11,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
@@ -46,15 +49,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.content.res.Configuration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.vynil.core.designsystem.theme.VynilTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.vynil.core.designsystem.components.buttons.ButtonComponent
+import com.example.vynil.core.designsystem.components.buttons.SecondaryButtonComponent
+import com.example.vynil.core.designsystem.components.fields.VynilInputField
 import com.example.vynil.domain.model.Playlist
+import com.example.vynil.presentation.common.FeedbackSnackbar
+import com.example.vynil.presentation.common.ScreenStateContent
+import com.example.vynil.presentation.common.ScreenStateKind
 
 @Composable
 fun PlaylistsRoute(
@@ -78,7 +91,8 @@ fun PlaylistsRoute(
         onSaveEdits = viewModel::savePlaylistEdits,
         onOpenDeleteDialog = viewModel::openDeleteDialog,
         onCloseDeleteDialog = viewModel::closeDeleteDialog,
-        onDeletePlaylist = viewModel::deletePlaylist
+        onDeletePlaylist = viewModel::deletePlaylist,
+        onFeedbackShown = viewModel::dismissFeedback
     )
 }
 
@@ -99,7 +113,8 @@ fun PlaylistsScreen(
     onSaveEdits: () -> Unit,
     onOpenDeleteDialog: (Playlist) -> Unit,
     onCloseDeleteDialog: () -> Unit,
-    onDeletePlaylist: () -> Unit
+    onDeletePlaylist: () -> Unit,
+    onFeedbackShown: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -120,6 +135,12 @@ fun PlaylistsScreen(
             FloatingActionButton(onClick = onOpenCreateDialog) {
                 Icon(Icons.Default.Add, contentDescription = "Criar playlist")
             }
+        },
+        snackbarHost = {
+            FeedbackSnackbar(
+                message = uiState.feedbackMessage,
+                onMessageShown = onFeedbackShown
+            )
         }
     ) { innerPadding ->
         Column(
@@ -129,48 +150,33 @@ fun PlaylistsScreen(
                 .padding(horizontal = 16.dp)
         ) {
             if (uiState.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                ScreenStateContent(
+                    kind = ScreenStateKind.Loading,
+                    title = "Carregando playlists",
+                    modifier = Modifier.fillMaxSize()
+                )
                 return@Column
             }
 
             uiState.error?.let { error ->
-                Text(
-                    text = error,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(vertical = 8.dp)
+                ScreenStateContent(
+                    kind = ScreenStateKind.Error,
+                    title = error,
+                    modifier = Modifier.fillMaxSize()
                 )
+                return@Column
             }
 
             if (uiState.playlists.isEmpty()) {
-                Column(
+                ScreenStateContent(
+                    kind = ScreenStateKind.Empty,
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    title = "Nenhuma playlist criada",
+                    description = "Crie uma playlist para organizar suas músicas favoritas.",
+                    actionLabel = "Criar playlist",
+                    onAction = onOpenCreateDialog,
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Nenhuma playlist criada",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Crie uma playlist para organizar suas músicas favoritas.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    TextButton(onClick = onOpenCreateDialog) {
-                        Text("Criar playlist")
-                    }
-                }
+                )
                 return@Column
             }
 
@@ -249,7 +255,7 @@ private fun PlaylistListItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
@@ -267,7 +273,7 @@ private fun PlaylistListItem(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.QueueMusic,
+                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(28.dp)
@@ -347,31 +353,134 @@ private fun PlaylistFormDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Column(
+                modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                VynilInputField(
+                    label = "Nome da Playlist",
                     value = name,
                     onValueChange = onNameChange,
-                    label = { Text("Nome") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Ex: Rock Clássico, Treino...",
+                    icon = Icons.AutoMirrored.Filled.QueueMusic
                 )
-                OutlinedTextField(
+
+                VynilInputField(
+                    label = "Descrição (Opcional)",
                     value = description,
                     onValueChange = onDescriptionChange,
-                    label = { Text("Descrição (opcional)") },
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Ex: Minhas faixas favoritas",
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    optional = true
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = name.isNotBlank()) {
-                Text(confirmLabel)
-            }
+            ButtonComponent(
+                text = confirmLabel,
+                onClick = onConfirm,
+                enabled = name.isNotBlank(),
+                fillWidth = false
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            SecondaryButtonComponent(
+                text = "Cancelar",
+                onClick = onDismiss,
+                fillWidth = false
+            )
         }
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PlaylistsScreenPreview() {
+    VynilTheme {
+        PlaylistsScreen(
+            uiState = PlaylistsUiState(
+                isLoading = false,
+                playlists = listOf(
+                    Playlist(
+                        id = 1L,
+                        name = "Rock Clássico",
+                        description = "As melhores músicas de rock dos anos 70 e 80",
+                        artworkUri = null,
+                        songCount = 12
+                    ),
+                    Playlist(
+                        id = 2L,
+                        name = "Jazz & Blues",
+                        description = null,
+                        artworkUri = null,
+                        songCount = 5
+                    )
+                )
+            ),
+            onOpenPlaylist = {},
+            onOpenCreateDialog = {},
+            onCloseCreateDialog = {},
+            onNewNameChanged = {},
+            onNewDescriptionChanged = {},
+            onCreatePlaylist = {},
+            onOpenEditDialog = {},
+            onCloseEditDialog = {},
+            onEditedNameChanged = {},
+            onEditedDescriptionChanged = {},
+            onSaveEdits = {},
+            onOpenDeleteDialog = {},
+            onCloseDeleteDialog = {},
+            onDeletePlaylist = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun PlaylistsScreenPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        PlaylistsScreen(
+            uiState = PlaylistsUiState(
+                isLoading = false,
+                playlists = listOf(
+                    Playlist(
+                        id = 1L,
+                        name = "Rock Clássico",
+                        description = "As melhores músicas de rock dos anos 70 e 80",
+                        artworkUri = null,
+                        songCount = 12
+                    ),
+                    Playlist(
+                        id = 2L,
+                        name = "Jazz & Blues",
+                        description = null,
+                        artworkUri = null,
+                        songCount = 5
+                    )
+                )
+            ),
+            onOpenPlaylist = {},
+            onOpenCreateDialog = {},
+            onCloseCreateDialog = {},
+            onNewNameChanged = {},
+            onNewDescriptionChanged = {},
+            onCreatePlaylist = {},
+            onOpenEditDialog = {},
+            onCloseEditDialog = {},
+            onEditedNameChanged = {},
+            onEditedDescriptionChanged = {},
+            onSaveEdits = {},
+            onOpenDeleteDialog = {},
+            onCloseDeleteDialog = {},
+            onDeletePlaylist = {}
+        )
+    }
 }

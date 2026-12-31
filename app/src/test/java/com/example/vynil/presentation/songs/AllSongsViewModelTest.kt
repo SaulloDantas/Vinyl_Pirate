@@ -125,11 +125,13 @@ class AllSongsViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(mapOf(10L to true, 11L to true), viewModel.uiState.value.playlistMembership)
         assertEquals(listOf(1L), playlistRepository.addedPairs.map { it.second })
+        assertEquals("Música adicionada à playlist.", viewModel.uiState.value.feedbackMessage)
 
         viewModel.toggleSongInPlaylist(10L)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(mapOf(10L to false, 11L to true), viewModel.uiState.value.playlistMembership)
         assertEquals(listOf(Pair(10L, 1L)), playlistRepository.removedPairs)
+        assertEquals("Música removida da playlist.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -145,6 +147,7 @@ class AllSongsViewModelTest {
         assertEquals(listOf(Pair(12L, 1L)), playlistRepository.addedPairs)
         assertEquals(true, viewModel.uiState.value.playlistMembership[12L])
         assertFalse(viewModel.uiState.value.showCreatePlaylistDialog)
+        assertEquals("Playlist criada e música adicionada.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -172,6 +175,7 @@ class AllSongsViewModelTest {
         verify { playback.controller.refreshAfterSongsDeleted(setOf(1L)) }
         assertNull(viewModel.uiState.value.pendingDeleteSong)
         assertFalse(viewModel.uiState.value.showLegacyDeleteDialog)
+        assertEquals("Música excluída do dispositivo.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test

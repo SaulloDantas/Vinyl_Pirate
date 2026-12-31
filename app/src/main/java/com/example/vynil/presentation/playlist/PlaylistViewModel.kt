@@ -154,11 +154,18 @@ class PlaylistViewModel @Inject constructor(
                     it.copy(
                         showEditPlaylistDialog = false,
                         playlistName = name,
-                        playlistDescription = description
+                        playlistDescription = description,
+                        error = null,
+                        feedbackMessage = "Playlist atualizada."
                     )
                 }
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível editar a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível editar a playlist.",
+                        feedbackMessage = "Não foi possível editar a playlist."
+                    )
+                }
             }
         }
     }
@@ -177,9 +184,15 @@ class PlaylistViewModel @Inject constructor(
             runCatching {
                 playlistRepository.addSongToPlaylist(playlistId, songId)
             }.onSuccess {
+                _uiState.update { it.copy(feedbackMessage = "Música adicionada à playlist.") }
                 loadSongs()
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível adicionar a música.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível adicionar a música.",
+                        feedbackMessage = "Não foi possível adicionar a música."
+                    )
+                }
             }
         }
     }
@@ -190,9 +203,15 @@ class PlaylistViewModel @Inject constructor(
             runCatching {
                 playlistRepository.removeSongFromPlaylist(playlistId, songId)
             }.onSuccess {
+                _uiState.update { it.copy(feedbackMessage = "Música removida da playlist.") }
                 loadSongs()
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível remover a música da playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível remover a música da playlist.",
+                        feedbackMessage = "Não foi possível remover a música da playlist."
+                    )
+                }
             }
         }
     }
@@ -205,15 +224,27 @@ class PlaylistViewModel @Inject constructor(
         _uiState.update { it.copy(showDeletePlaylistDialog = false) }
     }
 
-    fun deletePlaylist() {
+    fun deletePlaylist(onSuccess: () -> Unit = {}) {
         val playlistId = activePlaylistId ?: return
         viewModelScope.launch {
             runCatching {
                 playlistRepository.deletePlaylist(playlistId)
             }.onSuccess {
-                _uiState.update { it.copy(showDeletePlaylistDialog = false, error = null) }
+                _uiState.update {
+                    it.copy(
+                        showDeletePlaylistDialog = false,
+                        error = null,
+                        feedbackMessage = "Playlist excluída."
+                    )
+                }
+                onSuccess()
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível excluir a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível excluir a playlist.",
+                        feedbackMessage = "Não foi possível excluir a playlist."
+                    )
+                }
             }
         }
     }
@@ -240,6 +271,7 @@ class PlaylistViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         error = "Não foi possível excluir a música. Verifique a permissão de gravação.",
+                        feedbackMessage = "Não foi possível excluir a música.",
                         pendingDeleteSong = null,
                         showLegacyDeleteDialog = false
                     )
@@ -256,7 +288,11 @@ class PlaylistViewModel @Inject constructor(
             }
             playbackController.refreshAfterSongsDeleted(setOf(song.id))
             _uiState.update {
-                it.copy(pendingDeleteSong = null, showLegacyDeleteDialog = false)
+                it.copy(
+                    pendingDeleteSong = null,
+                    showLegacyDeleteDialog = false,
+                    feedbackMessage = "Música excluída do dispositivo."
+                )
             }
             loadSongs()
         }
@@ -264,6 +300,10 @@ class PlaylistViewModel @Inject constructor(
 
     fun cancelDelete() {
         _uiState.update { it.copy(pendingDeleteSong = null, showLegacyDeleteDialog = false) }
+    }
+
+    fun dismissFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null) }
     }
 
     companion object {
