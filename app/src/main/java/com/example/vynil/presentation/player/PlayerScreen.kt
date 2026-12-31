@@ -1,5 +1,6 @@
 package com.example.vynil.presentation.player
 
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MusicNote
@@ -43,11 +47,20 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.vynil.core.designsystem.theme.VynilTheme
+import com.example.vynil.core.designsystem.theme.VinylDisc
+import com.example.vynil.core.designsystem.theme.VinylGroove
+import com.example.vynil.presentation.common.ScreenStateContent
+import com.example.vynil.presentation.common.ScreenStateKind
+import com.example.vynil.domain.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -83,6 +96,7 @@ fun PlayerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -103,17 +117,15 @@ fun PlayerScreen(
         }
 
         if (song == null) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Nenhuma música em reprodução.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
+            ScreenStateContent(
+                kind = ScreenStateKind.Empty,
+                icon = Icons.Default.MusicNote,
+                title = "Nenhuma música em reprodução.",
+                description = "Escolha uma música na sua biblioteca para começar.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            )
             return
         }
 
@@ -122,9 +134,9 @@ fun PlayerScreen(
         AlbumArtwork(
             artworkUri = song.artworkUri,
             modifier = Modifier
-                .fillMaxWidth()
+                .sizeIn(maxWidth = 320.dp, maxHeight = 320.dp)
+                .fillMaxWidth(0.78f)
                 .aspectRatio(1f)
-                .padding(horizontal = 40.dp)
         )
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -182,7 +194,8 @@ fun PlayerScreen(
                     onSeekTo(seekPosition)
                     isSeeking = false
                 },
-                valueRange = 0f..maxDuration.toFloat()
+                valueRange = 0f..maxDuration.toFloat(),
+                modifier = Modifier.semantics { contentDescription = "Progresso da música" }
             )
 
             Row(
@@ -274,12 +287,21 @@ private fun AlbumArtwork(
         }
     }
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.semantics {
+            contentDescription = if (artworkUri.isNullOrBlank()) {
+                "Arte ilustrativa de vinil"
+            } else {
+                "Capa do álbum"
+            }
+        },
+        contentAlignment = Alignment.Center
+    ) {
         val bitmap = artwork
         if (bitmap != null) {
             androidx.compose.foundation.Image(
                 bitmap = bitmap,
-                contentDescription = "Capa do álbum",
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -296,19 +318,17 @@ private fun VinylPlaceholder(modifier: Modifier = Modifier) {
     val labelColor = MaterialTheme.colorScheme.primary
     Canvas(modifier = modifier.clip(CircleShape)) {
         val radius = size.minDimension / 2f
-        val discColor = Color(0xFF1C1B1F)
-        val grooveColor = Color(0xFF3A3742)
 
-        drawCircle(color = discColor, radius = radius)
+        drawCircle(color = VinylDisc, radius = radius)
         for (groove in 1..6) {
             drawCircle(
-                color = grooveColor,
+                color = VinylGroove,
                 radius = radius * (0.36f + groove * 0.09f),
                 style = Stroke(width = 1.dp.toPx())
             )
         }
         drawCircle(color = labelColor, radius = radius * 0.3f)
-        drawCircle(color = discColor, radius = radius * 0.06f)
+        drawCircle(color = VinylDisc, radius = radius * 0.06f)
     }
 }
 
@@ -317,4 +337,60 @@ internal fun formatDuration(durationMs: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PlayerScreenPreview() {
+    VynilTheme {
+        PlayerScreen(
+            uiState = PlayerUiState(
+                song = Song(
+                    id = 1L,
+                    title = "Starless",
+                    artist = "King Crimson",
+                    album = "Red",
+                    duration = 742_000L,
+                    uri = "content://media/external/audio/media/1",
+                    artworkUri = null
+                ),
+                isPlaying = true,
+                currentPosition = 215_000L,
+                duration = 742_000L
+            ),
+            onBackClick = {},
+            onTogglePlayPause = {},
+            onSkipNext = {},
+            onSkipPrevious = {},
+            onSeekTo = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun PlayerScreenPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        PlayerScreen(
+            uiState = PlayerUiState(
+                song = Song(
+                    id = 1L,
+                    title = "Starless",
+                    artist = "King Crimson",
+                    album = "Red",
+                    duration = 742_000L,
+                    uri = "content://media/external/audio/media/1",
+                    artworkUri = null
+                ),
+                isPlaying = true,
+                currentPosition = 215_000L,
+                duration = 742_000L
+            ),
+            onBackClick = {},
+            onTogglePlayPause = {},
+            onSkipNext = {},
+            onSkipPrevious = {},
+            onSeekTo = {}
+        )
+    }
 }

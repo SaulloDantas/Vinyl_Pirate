@@ -21,7 +21,7 @@ val DarkSurfaceElevated = Color(0xFF292434)
 
 val DarkPrimaryText = Color(0xFFF5F2FA)
 val DarkSecondaryText = Color(0xFFA49BAF)
-val DarkDisabledText = Color(0xFF696273)
+val DarkDisabledText = Color(0xFF91899D)
 
 val DarkBorder = Color(0xFF302B3B)
 val DarkDivider = Color(0xFF292433)
@@ -37,7 +37,7 @@ val LightSurfaceElevated = Color(0xFFFFFFFF)
 
 val LightPrimaryText = Color(0xFF211B2B)
 val LightSecondaryText = Color(0xFF706879)
-val LightDisabledText = Color(0xFFAAA4B1)
+val LightDisabledText = Color(0xFF706A78)
 
 val LightBorder = Color(0xFFE6E1EC)
 val LightDivider = Color(0xFFECE8F1)
@@ -47,7 +47,8 @@ val LightDivider = Color(0xFFECE8F1)
 // ==========================================
 
 val VynilSuccess = Color(0xFF4CAF85)
-val VynilError = Color(0xFFEF6478)
+val VynilError = Color(0xFFB32645)
+val VynilErrorDarkTheme = Color(0xFFFF8A9B)
 val VynilWarning = Color(0xFFFFB74D)
 val VynilInfo = Color(0xFF64B5F6)
 
@@ -59,6 +60,13 @@ val PlayerProgress = VynilPurple
 val PlayerProgressTrack = Color(0xFF393344)
 val PlayerControl = Color(0xFFF5F2FA)
 val PlayerControlSecondary = Color(0xFFAAA1B8)
+
+// ==========================================
+// VINYL PLACEHOLDER
+// ==========================================
+
+val VinylDisc = Color(0xFF181520)
+val VinylGroove = Color(0xFF332F40)
 
 // ==========================================
 // ALBUM PLACEHOLDER COLORS

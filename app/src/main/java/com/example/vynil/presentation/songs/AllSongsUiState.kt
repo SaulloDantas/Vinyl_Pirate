@@ -10,6 +10,7 @@ data class AllSongsUiState(
     val currentSong: Song? = null,
     val isPlaying: Boolean = false,
     val error: String? = null,
+    val feedbackMessage: String? = null,
     val playlists: List<Playlist> = emptyList(),
     val addToPlaylistSong: Song? = null,
     val playlistMembership: Map<Long, Boolean> = emptyMap(),

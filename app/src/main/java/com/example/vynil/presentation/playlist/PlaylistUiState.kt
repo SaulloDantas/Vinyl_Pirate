@@ -13,6 +13,7 @@ data class PlaylistUiState(
     val currentSong: Song? = null,
     val isPlaying: Boolean = false,
     val error: String? = null,
+    val feedbackMessage: String? = null,
     val showEditPlaylistDialog: Boolean = false,
     val editedPlaylistName: String = "",
     val editedPlaylistDescription: String = "",

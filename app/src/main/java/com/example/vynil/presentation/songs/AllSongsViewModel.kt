@@ -126,11 +126,22 @@ class AllSongsViewModel @Inject constructor(
             }.onSuccess {
                 _uiState.update { state ->
                     state.copy(
-                        playlistMembership = state.playlistMembership + (playlistId to !isIn)
+                        error = null,
+                        playlistMembership = state.playlistMembership + (playlistId to !isIn),
+                        feedbackMessage = if (isIn) {
+                            "Música removida da playlist."
+                        } else {
+                            "Música adicionada à playlist."
+                        }
                     )
                 }
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível atualizar a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível atualizar a playlist.",
+                        feedbackMessage = "Não foi possível atualizar a playlist."
+                    )
+                }
             }
         }
     }
@@ -163,6 +174,8 @@ class AllSongsViewModel @Inject constructor(
                     state.copy(
                         showCreatePlaylistDialog = false,
                         newPlaylistName = "",
+                        error = null,
+                        feedbackMessage = "Playlist criada e música adicionada.",
                         playlistMembership = if (newId != null) {
                             state.playlistMembership + (newId to true)
                         } else {
@@ -171,7 +184,12 @@ class AllSongsViewModel @Inject constructor(
                     )
                 }
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível criar a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível criar a playlist.",
+                        feedbackMessage = "Não foi possível criar a playlist."
+                    )
+                }
             }
         }
     }
@@ -198,6 +216,7 @@ class AllSongsViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         error = "Não foi possível excluir a música. Verifique a permissão de gravação.",
+                        feedbackMessage = "Não foi possível excluir a música.",
                         pendingDeleteSong = null,
                         showLegacyDeleteDialog = false
                     )
@@ -215,8 +234,10 @@ class AllSongsViewModel @Inject constructor(
             playbackController.refreshAfterSongsDeleted(setOf(song.id))
             _uiState.update {
                 it.copy(
+                    error = null,
                     pendingDeleteSong = null,
-                    showLegacyDeleteDialog = false
+                    showLegacyDeleteDialog = false,
+                    feedbackMessage = "Música excluída do dispositivo."
                 )
             }
             loadSongs()
@@ -225,6 +246,10 @@ class AllSongsViewModel @Inject constructor(
 
     fun cancelDelete() {
         _uiState.update { it.copy(pendingDeleteSong = null, showLegacyDeleteDialog = false) }
+    }
+
+    fun dismissFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null) }
     }
 
     companion object {

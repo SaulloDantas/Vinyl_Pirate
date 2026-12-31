@@ -1,7 +1,8 @@
-package com.example.vynil.presentation.home
+﻿package com.example.vynil.presentation.home
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,20 +17,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -40,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,8 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,7 +64,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vynil.core.designsystem.components.buttons.ButtonComponent
 import com.example.vynil.core.designsystem.components.buttons.SecondaryButtonComponent
 import com.example.vynil.core.designsystem.components.fields.VynilInputField
+import com.example.vynil.core.designsystem.theme.VynilTheme
 import com.example.vynil.presentation.common.MiniPlayerCard
+import com.example.vynil.presentation.common.SongListItem
+import com.example.vynil.presentation.common.ScreenStateContent
+import com.example.vynil.presentation.common.ScreenStateKind
 import com.example.vynil.domain.model.Playlist
 import com.example.vynil.domain.model.Song
 import java.util.concurrent.TimeUnit
@@ -141,56 +150,30 @@ fun HomeScreen(
     onNewPlaylistDescChange: (String) -> Unit,
     onCreatePlaylistSubmit: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp)
-        ) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                ) {
             // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Vinyl Pirate",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Sua música local no seu estilo",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onOpenCreatePlaylist) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Criar Playlist",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    IconButton(onClick = onNavigateToLibrary) {
-                        Icon(
-                            imageVector = Icons.Default.LibraryMusic,
-                            contentDescription = "Ir para Biblioteca",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Configurações",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Vinyl Pirate",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Sua música local no seu estilo",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -215,126 +198,124 @@ fun HomeScreen(
                         fillWidth = false
                     )
                 }
-                return
-            }
-
-            if (uiState.isLoading) {
-                Box(
+            } else if (uiState.isLoading) {
+                ScreenStateContent(
+                    kind = ScreenStateKind.Loading,
+                    title = "Carregando músicas",
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
+                )
+            } else {
+                uiState.error?.let { error ->
+                    ScreenStateContent(
+                        kind = ScreenStateKind.Error,
+                        title = error,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
                 }
-                return
-            }
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    // Seção: Minhas Playlists
+                    item {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Minhas Playlists",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable { onNavigateToLibrary() }
+                                )
 
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                contentPadding = PaddingValues(bottom = 80.dp)
-            ) {
-                // Seção: Minhas Playlists
-                item {
-                    Column {
+                                TextButton(onClick = onOpenCreatePlaylist) {
+                                    Text(
+                                        text = "+ Nova",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Card de adicionar nova playlist
+                                item {
+                                    AddPlaylistCard(onClick = onOpenCreatePlaylist)
+                                }
+
+                                items(uiState.playlists, key = { it.id }) { playlist ->
+                                    PlaylistCard(
+                                        playlist = playlist,
+                                        onClick = { onOpenPlaylist(playlist.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Seção: Músicas recentes
+                    item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Minhas Playlists",
+                                text = "Músicas recentes",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable { onNavigateToLibrary() }
+                                fontWeight = FontWeight.SemiBold
                             )
-
-                            Text(
-                                text = "+ Nova",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { onOpenCreatePlaylist() }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Card de adicionar nova playlist
-                            item {
-                                AddPlaylistCard(onClick = onOpenCreatePlaylist)
-                            }
-
-                            items(uiState.playlists, key = { it.id }) { playlist ->
-                                PlaylistCard(
-                                    playlist = playlist,
-                                    onClick = { onOpenPlaylist(playlist.id) }
+                            TextButton(onClick = onNavigateToAllSongs) {
+                                Text(
+                                    text = "Ver todas",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
                     }
-                }
 
-                // Seção: Músicas Recentes
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Músicas Locais",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Ver todas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { onNavigateToAllSongs() }
-                        )
-                    }
-                }
-
-                if (uiState.recentSongs.isEmpty()) {
-                    item {
-                        Text(
-                            text = "Nenhuma música encontrada no dispositivo.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 16.dp)
-                        )
-                    }
-                } else {
-                    items(uiState.recentSongs, key = { it.id }) { song ->
-                        SongRowItem(
-                            song = song,
-                            isPlayingThisSong = uiState.currentSong?.id == song.id && uiState.isPlaying,
-                            onClick = { onSongClick(song) }
-                        )
+                    if (uiState.recentSongs.isEmpty()) {
+                        item {
+                            ScreenStateContent(
+                                kind = ScreenStateKind.Empty,
+                                icon = Icons.Default.MusicNote,
+                                title = "Nenhuma música encontrada no dispositivo.",
+                                modifier = Modifier.padding(vertical = 16.dp)
+                            )
+                        }
+                    } else {
+                        items(uiState.recentSongs, key = { it.id }) { song ->
+                            SongRowItem(
+                                song = song,
+                                isPlayingThisSong = uiState.currentSong?.id == song.id && uiState.isPlaying,
+                                onClick = { onSongClick(song) }
+                            )
+                        }
                     }
                 }
             }
-        }
+            }
 
-        // MiniPlayer Fixo no Rodapé
-        if (uiState.currentSong != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(8.dp)
-            ) {
+            if (uiState.currentSong != null) {
                 MiniPlayerCard(
                     song = uiState.currentSong,
                     isPlaying = uiState.isPlaying,
                     onTogglePlayPause = onTogglePlayPause,
-                    onOpenPlayer = onNavigateToPlayer
+                    onOpenPlayer = onNavigateToPlayer,
+                    modifier = Modifier.padding(8.dp)
                 )
             }
         }
 
-        // Diálogo para Criar Playlist
+        // Diálogo para criar playlist
         if (uiState.showCreatePlaylistDialog) {
             CreatePlaylistDialog(
                 nameValue = uiState.newPlaylistName,
@@ -345,6 +326,7 @@ fun HomeScreen(
                 onSubmit = onCreatePlaylistSubmit
             )
         }
+        }
     }
 }
 
@@ -353,7 +335,7 @@ private fun AddPlaylistCard(onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .size(width = 140.dp, height = 120.dp)
-            .clickable { onClick() },
+            .clickable(role = Role.Button) { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -386,10 +368,10 @@ private fun PlaylistCard(playlist: Playlist, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .size(width = 140.dp, height = 120.dp)
-            .clickable { onClick() },
+            .clickable(role = Role.Button) { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Column(
@@ -399,7 +381,7 @@ private fun PlaylistCard(playlist: Playlist, onClick: () -> Unit) {
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Icon(
-                imageVector = Icons.Default.QueueMusic,
+                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(28.dp)
@@ -432,17 +414,12 @@ private fun SongRowItem(
     isPlayingThisSong: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        color = if (isPlayingThisSong) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    SongListItem(
+        title = song.title,
+        subtitle = "${song.artist} • ${song.album}",
+        isPlaying = isPlayingThisSong,
+        onClick = onClick,
+        leading = {
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -453,36 +430,19 @@ private fun SongRowItem(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = if (isPlayingThisSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (isPlayingThisSong) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${song.artist} • ${song.album}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
+        },
+        trailing = {
             Text(
                 text = formatDuration(song.duration),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
+    )
 }
 
 @Composable
@@ -504,17 +464,20 @@ private fun CreatePlaylistDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 VynilInputField(
                     label = "Nome da Playlist",
                     value = nameValue,
                     onValueChange = onNameChange,
                     placeholder = "Ex: Rock Clássico, Treino...",
-                    icon = Icons.Default.QueueMusic
+                    icon = Icons.AutoMirrored.Filled.QueueMusic
                 )
 
                 VynilInputField(
-                    label = "Descrição (Opcional)",
+                    label = "Descrição (opcional)",
                     value = descValue,
                     onValueChange = onDescChange,
                     placeholder = "Ex: Minhas faixas favoritas para correr",
@@ -546,4 +509,180 @@ private fun formatDuration(durationMs: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+@Preview(showBackground = true)
+@Composable
+fun HomeScreenPreview() {
+    VynilTheme {
+        HomeScreen(
+            uiState = HomeUiState(
+                playlists = listOf(
+                    Playlist(
+                        id = 1L,
+                        name = "Favoritas",
+                        description = "Minhas músicas preferidas",
+                        artworkUri = null,
+                        songCount = 15
+                    ),
+                    Playlist(
+                        id = 2L,
+                        name = "Rock Clássico",
+                        description = "Grandes sucessos",
+                        artworkUri = null,
+                        songCount = 30
+                    )
+                ),
+                recentSongs = listOf(
+                    Song(
+                        id = 1L,
+                        title = "Bohemian Rhapsody",
+                        artist = "Queen",
+                        album = "A Night at the Opera",
+                        duration = 354000L,
+                        uri = "",
+                        artworkUri = null
+                    ),
+                    Song(
+                        id = 2L,
+                        title = "Hotel California",
+                        artist = "Eagles",
+                        album = "Hotel California",
+                        duration = 391000L,
+                        uri = "",
+                        artworkUri = null
+                    )
+                ),
+                currentSong = Song(
+                    id = 1L,
+                    title = "Bohemian Rhapsody",
+                    artist = "Queen",
+                    album = "A Night at the Opera",
+                    duration = 354000L,
+                    uri = "",
+                    artworkUri = null
+                ),
+                isPlaying = true
+            ),
+            hasPermission = true,
+            onRequestPermission = {},
+            onNavigateToLibrary = {},
+            onNavigateToPlayer = {},
+            onNavigateToAllSongs = {},
+            onOpenPlaylist = {},
+            onNavigateToSettings = {},
+            onSongClick = {},
+            onTogglePlayPause = {},
+            onOpenCreatePlaylist = {},
+            onCloseCreatePlaylist = {},
+            onNewPlaylistNameChange = {},
+            onNewPlaylistDescChange = {},
+            onCreatePlaylistSubmit = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun CreatePlaylistDialogPreview() {
+    VynilTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CreatePlaylistDialog(
+                nameValue = "Minha Playlist",
+                descValue = "Minhas faixas favoritas",
+                onNameChange = {},
+                onDescChange = {},
+                onDismiss = {},
+                onSubmit = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeScreenPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        HomeScreen(
+            uiState = HomeUiState(
+                playlists = listOf(
+                    Playlist(
+                        id = 1L,
+                        name = "Favoritas",
+                        description = "Minhas músicas preferidas",
+                        artworkUri = null,
+                        songCount = 15
+                    ),
+                    Playlist(
+                        id = 2L,
+                        name = "Rock Clássico",
+                        description = "Grandes sucessos",
+                        artworkUri = null,
+                        songCount = 30
+                    )
+                ),
+                recentSongs = listOf(
+                    Song(
+                        id = 1L,
+                        title = "Bohemian Rhapsody",
+                        artist = "Queen",
+                        album = "A Night at the Opera",
+                        duration = 354000L,
+                        uri = "",
+                        artworkUri = null
+                    ),
+                    Song(
+                        id = 2L,
+                        title = "Hotel California",
+                        artist = "Eagles",
+                        album = "Hotel California",
+                        duration = 391000L,
+                        uri = "",
+                        artworkUri = null
+                    )
+                ),
+                currentSong = Song(
+                    id = 1L,
+                    title = "Bohemian Rhapsody",
+                    artist = "Queen",
+                    album = "A Night at the Opera",
+                    duration = 354000L,
+                    uri = "",
+                    artworkUri = null
+                ),
+                isPlaying = true
+            ),
+            hasPermission = true,
+            onRequestPermission = {},
+            onNavigateToLibrary = {},
+            onNavigateToPlayer = {},
+            onNavigateToAllSongs = {},
+            onOpenPlaylist = {},
+            onNavigateToSettings = {},
+            onSongClick = {},
+            onTogglePlayPause = {},
+            onOpenCreatePlaylist = {},
+            onCloseCreatePlaylist = {},
+            onNewPlaylistNameChange = {},
+            onNewPlaylistDescChange = {},
+            onCreatePlaylistSubmit = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun CreatePlaylistDialogPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CreatePlaylistDialog(
+                nameValue = "Minha Playlist",
+                descValue = "Minhas faixas favoritas",
+                onNameChange = {},
+                onDescChange = {},
+                onDismiss = {},
+                onSubmit = {}
+            )
+        }
+    }
 }

@@ -64,6 +64,7 @@ class PlaylistsViewModelTest {
         assertFalse(viewModel.uiState.value.showCreateDialog)
         assertEquals("", viewModel.uiState.value.newPlaylistName)
         assertEquals(2, viewModel.uiState.value.playlists.size)
+        assertEquals("Playlist criada.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -92,6 +93,7 @@ class PlaylistsViewModelTest {
 
         assertEquals(listOf(Triple(1L, "MPB", null)), repository.updateCalls)
         assertNull(viewModel.uiState.value.editingPlaylist)
+        assertEquals("Playlist atualizada.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -118,6 +120,10 @@ class PlaylistsViewModelTest {
         assertEquals(listOf(1L), repository.deletedIds)
         assertNull(viewModel.uiState.value.deletingPlaylist)
         assertTrue(viewModel.uiState.value.playlists.isEmpty())
+        assertEquals("Playlist excluída.", viewModel.uiState.value.feedbackMessage)
+
+        viewModel.dismissFeedback()
+        assertNull(viewModel.uiState.value.feedbackMessage)
     }
 
     @Test

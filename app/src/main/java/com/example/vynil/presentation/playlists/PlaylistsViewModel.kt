@@ -65,10 +65,21 @@ class PlaylistsViewModel @Inject constructor(
                 createPlaylistUseCase(name, description)
             }.onSuccess {
                 _uiState.update {
-                    it.copy(showCreateDialog = false, newPlaylistName = "", newPlaylistDescription = "")
+                    it.copy(
+                        showCreateDialog = false,
+                        newPlaylistName = "",
+                        newPlaylistDescription = "",
+                        error = null,
+                        feedbackMessage = "Playlist criada."
+                    )
                 }
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível criar a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível criar a playlist.",
+                        feedbackMessage = "Não foi possível criar a playlist."
+                    )
+                }
             }
         }
     }
@@ -105,9 +116,20 @@ class PlaylistsViewModel @Inject constructor(
             runCatching {
                 playlistRepository.updatePlaylist(playlist.id, name, description)
             }.onSuccess {
-                _uiState.update { it.copy(editingPlaylist = null) }
+                _uiState.update {
+                    it.copy(
+                        editingPlaylist = null,
+                        error = null,
+                        feedbackMessage = "Playlist atualizada."
+                    )
+                }
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível editar a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível editar a playlist.",
+                        feedbackMessage = "Não foi possível editar a playlist."
+                    )
+                }
             }
         }
     }
@@ -126,10 +148,25 @@ class PlaylistsViewModel @Inject constructor(
             runCatching {
                 playlistRepository.deletePlaylist(playlist.id)
             }.onSuccess {
-                _uiState.update { it.copy(deletingPlaylist = null) }
+                _uiState.update {
+                    it.copy(
+                        deletingPlaylist = null,
+                        error = null,
+                        feedbackMessage = "Playlist excluída."
+                    )
+                }
             }.onFailure {
-                _uiState.update { it.copy(error = "Não foi possível excluir a playlist.") }
+                _uiState.update {
+                    it.copy(
+                        error = "Não foi possível excluir a playlist.",
+                        feedbackMessage = "Não foi possível excluir a playlist."
+                    )
+                }
             }
         }
+    }
+
+    fun dismissFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null) }
     }
 }

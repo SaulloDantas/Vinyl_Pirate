@@ -91,7 +91,7 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Vinyl Pirate").assertIsDisplayed()
         composeRule.onNodeWithText("Minhas Playlists").assertIsDisplayed()
         composeRule.onNodeWithText("Favoritas").assertIsDisplayed()
-        composeRule.onNodeWithText("Músicas Locais").assertIsDisplayed()
+        composeRule.onNodeWithText("Músicas recentes").assertIsDisplayed()
         composeRule.onNodeWithText("Tempo Perdido").assertIsDisplayed()
         composeRule.onNodeWithText("Construção").assertIsDisplayed()
     }

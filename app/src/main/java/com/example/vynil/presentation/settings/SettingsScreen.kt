@@ -1,5 +1,8 @@
 package com.example.vynil.presentation.settings
 
+import android.content.res.Configuration
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.vynil.core.designsystem.theme.VynilTheme
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -355,5 +358,37 @@ private fun SettingsInfoRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SettingsScreenPreview() {
+    VynilTheme {
+        SettingsScreen(
+            uiState = SettingsUiState(widgetEnabled = true),
+            hasNotificationPermission = true,
+            onBackClick = {},
+            onWidgetEnabledChanged = {},
+            onPinWidgetClick = {},
+            onRequestNotificationPermission = {},
+            onOpenNotificationSettings = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SettingsScreenPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        SettingsScreen(
+            uiState = SettingsUiState(widgetEnabled = true),
+            hasNotificationPermission = false,
+            onBackClick = {},
+            onWidgetEnabledChanged = {},
+            onPinWidgetClick = {},
+            onRequestNotificationPermission = {},
+            onOpenNotificationSettings = {}
+        )
     }
 }
