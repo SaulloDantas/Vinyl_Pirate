@@ -44,7 +44,7 @@ fun ButtonComponent(
     loading: Boolean = false,
     colors: ButtonColors = ButtonDefaults.buttonColors(
         containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = Color.White
+        contentColor = MaterialTheme.colorScheme.onPrimary
     ),
     textColor: Color? = null,
     elevation: ButtonElevation? = null,
@@ -139,7 +139,7 @@ fun SecondaryButtonComponent(
         colors = colors,
         border = border,
     ) {
-        Text(text, style = textStyle, color = MaterialTheme.colorScheme.primary)
+        Text(text, style = textStyle)
     }
 }
 

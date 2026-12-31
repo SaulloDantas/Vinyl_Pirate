@@ -61,7 +61,7 @@ fun VynilNavHost(
                         navController.navigate(VynilDestination.PLAYLISTS)
                     },
                     onNavigateToPlayer = {
-                        navController.navigate(VynilDestination.PLAYER)
+                        navController.navigate(VynilDestination.PLAYER) { launchSingleTop = true }
                     },
                     onNavigateToAllSongs = {
                         navController.navigate(VynilDestination.ALL_SONGS)
@@ -89,25 +89,15 @@ fun VynilNavHost(
                 )
             }
 
-            composable(VynilDestination.PLAYLIST) {
-                PlaylistRoute(
-                    onBackClick = { navController.popBackStack() },
-                    onSongClick = {
-                        navController.navigate(VynilDestination.PLAYER)
-                    },
-                    onOpenPlayer = { navController.navigate(VynilDestination.PLAYER) }
-                )
-            }
-
             composable("${VynilDestination.PLAYLIST}/{playlistId}") { backStackEntry ->
                 val playlistId = backStackEntry.arguments?.getString("playlistId")?.toLongOrNull()
                 PlaylistRoute(
                     playlistId = playlistId,
                     onBackClick = { navController.popBackStack() },
                     onSongClick = {
-                        navController.navigate(VynilDestination.PLAYER)
+                        navController.navigate(VynilDestination.PLAYER) { launchSingleTop = true }
                     },
-                    onOpenPlayer = { navController.navigate(VynilDestination.PLAYER) },
+                    onOpenPlayer = { navController.navigate(VynilDestination.PLAYER) { launchSingleTop = true } },
                     onPlaylistDeleted = { navController.popBackStack() }
                 )
             }
@@ -115,7 +105,7 @@ fun VynilNavHost(
             composable(VynilDestination.ALL_SONGS) {
                 AllSongsRoute(
                     onOpenPlayer = {
-                        navController.navigate(VynilDestination.PLAYER)
+                        navController.navigate(VynilDestination.PLAYER) { launchSingleTop = true }
                     }
                 )
             }

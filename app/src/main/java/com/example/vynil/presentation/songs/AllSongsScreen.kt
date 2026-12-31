@@ -3,6 +3,7 @@ package com.example.vynil.presentation.songs
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,15 +60,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.vynil.core.designsystem.theme.VynilTheme
+import com.example.vynil.core.designsystem.components.buttons.ButtonComponent
+import com.example.vynil.core.designsystem.components.buttons.SecondaryButtonComponent
+import com.example.vynil.core.designsystem.components.fields.VynilInputField
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vynil.domain.model.Song
 import com.example.vynil.presentation.common.MiniPlayerCard
+import com.example.vynil.presentation.common.FeedbackSnackbar
+import com.example.vynil.presentation.common.ScreenStateContent
+import com.example.vynil.presentation.common.ScreenStateKind
+import com.example.vynil.presentation.common.SongListItem
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -142,7 +154,8 @@ fun AllSongsRoute(
             }
         },
         onConfirmLegacyDelete = viewModel::confirmLegacyDelete,
-        onCancelDelete = viewModel::cancelDelete
+        onCancelDelete = viewModel::cancelDelete,
+        onFeedbackShown = viewModel::dismissFeedback
     )
 }
 
@@ -165,7 +178,8 @@ fun AllSongsScreen(
     onCreatePlaylistAndAddSong: () -> Unit,
     onRequestDeleteSong: (Song) -> Unit,
     onConfirmLegacyDelete: () -> Unit,
-    onCancelDelete: () -> Unit
+    onCancelDelete: () -> Unit,
+    onFeedbackShown: () -> Unit = {}
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -182,7 +196,7 @@ fun AllSongsScreen(
                         }
                     }
                 )
-            }
+            },
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -204,9 +218,11 @@ fun AllSongsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text("Permissão necessária para listar suas músicas locais.")
                         Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = onRequestPermission) {
-                            Text("Conceder Permissão")
-                        }
+                        ButtonComponent(
+                            text = "Conceder Permissão",
+                            onClick = onRequestPermission,
+                            fillWidth = false
+                        )
                     }
                     return@Column
                 }
@@ -224,37 +240,49 @@ fun AllSongsScreen(
 
                 when {
                     uiState.isLoading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
+                        ScreenStateContent(
+                            kind = ScreenStateKind.Loading,
+                            title = "Carregando músicas",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
                     }
 
                     uiState.error != null -> {
-                        Text(
-                            text = uiState.error,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 16.dp)
+                        ScreenStateContent(
+                            kind = ScreenStateKind.Error,
+                            title = uiState.error,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
                         )
                     }
 
                     uiState.filteredSongs.isEmpty() -> {
-                        Text(
-                            text = if (uiState.query.isBlank()) {
-                                "Nenhuma música encontrada."
+                        ScreenStateContent(
+                            kind = ScreenStateKind.Empty,
+                            icon = Icons.Default.MusicNote,
+                            title = if (uiState.query.isBlank()) {
+                                "Nenhuma música encontrada"
                             } else {
-                                "Nenhuma música corresponde à busca."
+                                "Nenhum resultado para a busca"
                             },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 24.dp)
+                            description = if (uiState.query.isBlank()) {
+                                "As músicas do seu dispositivo aparecerão aqui."
+                            } else {
+                                "Tente outro termo para encontrar sua música."
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
                         )
                     }
 
                     else -> {
                         LazyColumn(
-                            contentPadding = PaddingValues(bottom = 90.dp, top = 8.dp),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(bottom = 16.dp, top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             items(uiState.filteredSongs, key = { it.id }) { song ->
@@ -271,20 +299,28 @@ fun AllSongsScreen(
                         }
                     }
                 }
+
+                if (uiState.currentSong != null) {
+                    MiniPlayerCard(
+                        song = uiState.currentSong,
+                        isPlaying = uiState.isPlaying,
+                        onTogglePlayPause = onTogglePlayPause,
+                        onOpenPlayer = onOpenPlayer,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
             }
         }
-
-        if (uiState.currentSong != null) {
-            MiniPlayerCard(
-                song = uiState.currentSong,
-                isPlaying = uiState.isPlaying,
-                onTogglePlayPause = onTogglePlayPause,
-                onOpenPlayer = onOpenPlayer,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(8.dp)
-            )
-        }
+        FeedbackSnackbar(
+            message = uiState.feedbackMessage,
+            onMessageShown = onFeedbackShown,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = if (uiState.currentSong != null) 88.dp else 8.dp
+                )
+        )
     }
 
     uiState.addToPlaylistSong?.let { song ->
@@ -338,18 +374,12 @@ private fun AllSongRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        color = if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        else MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    SongListItem(
+        title = song.title,
+        subtitle = "${song.artist} • ${song.album}",
+        isPlaying = isPlaying,
+        onClick = onClick,
+        leading = {
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -364,34 +394,13 @@ private fun AllSongRow(
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isPlaying) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${song.artist} • ${song.album}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
+        },
+        trailing = {
             Text(
                 text = formatDuration(song.duration),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
@@ -433,7 +442,7 @@ private fun AllSongRow(
                 }
             }
         }
-    }
+    )
 }
 
 @Composable
@@ -458,13 +467,13 @@ private fun AddToPlaylistDialog(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                 } else {
-                    LazyColumn(modifier = Modifier.height(280.dp)) {
+                    LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
                         items(playlists, key = { it.id }) { playlist ->
                             val checked = membership[playlist.id] == true
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onTogglePlaylist(playlist.id) }
+                                    .clickable(role = Role.Button) { onTogglePlaylist(playlist.id) }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -511,20 +520,37 @@ private fun CreatePlaylistDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nova playlist") },
+        title = {
+            Text(
+                text = "Nova playlist",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
-            OutlinedTextField(
+            VynilInputField(
+                label = "Nome da Playlist",
                 value = name,
                 onValueChange = onNameChange,
-                label = { Text("Nome da playlist") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                placeholder = "Ex: Rock Clássico, Treino...",
+                icon = Icons.Default.MusicNote
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = name.isNotBlank()) { Text("Criar") }
+            ButtonComponent(
+                text = "Criar",
+                onClick = onConfirm,
+                enabled = name.isNotBlank(),
+                fillWidth = false
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = {
+            SecondaryButtonComponent(
+                text = "Cancelar",
+                onClick = onDismiss,
+                fillWidth = false
+            )
+        }
     )
 }
 
@@ -534,4 +560,227 @@ private fun formatDuration(durationMs: Long): String {
         TimeUnit.MILLISECONDS.toMinutes(safe),
         TimeUnit.MILLISECONDS.toSeconds(safe) % 60
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AllSongsScreenPreview() {
+    VynilTheme {
+        AllSongsScreen(
+            uiState = AllSongsUiState(
+                songs = listOf(
+                    Song(
+                        id = 1L,
+                        title = "Bohemian Rhapsody",
+                        artist = "Queen",
+                        album = "A Night at the Opera",
+                        duration = 354_000L,
+                        uri = "content://media/external/audio/media/1",
+                        artworkUri = null
+                    ),
+                    Song(
+                        id = 2L,
+                        title = "Imagine",
+                        artist = "John Lennon",
+                        album = "Imagine",
+                        duration = 183_000L,
+                        uri = "content://media/external/audio/media/2",
+                        artworkUri = null
+                    )
+                ),
+                currentSong = Song(
+                    id = 1L,
+                    title = "Bohemian Rhapsody",
+                    artist = "Queen",
+                    album = "A Night at the Opera",
+                    duration = 354_000L,
+                    uri = "content://media/external/audio/media/1",
+                    artworkUri = null
+                ),
+                isPlaying = true
+            ),
+            hasPermission = true,
+            onRequestPermission = {},
+            onQueryChanged = {},
+            onSongClick = {},
+            onTogglePlayPause = {},
+            onOpenPlayer = {},
+            onAddToPlaylistClick = {},
+            onCloseAddToPlaylistDialog = {},
+            onToggleSongInPlaylist = {},
+            onOpenCreatePlaylistDialog = {},
+            onCloseCreatePlaylistDialog = {},
+            onNewPlaylistNameChanged = {},
+            onCreatePlaylistAndAddSong = {},
+            onRequestDeleteSong = {},
+            onConfirmLegacyDelete = {},
+            onCancelDelete = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun AllSongsScreenPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        AllSongsScreen(
+            uiState = AllSongsUiState(
+                songs = listOf(
+                    Song(
+                        id = 1L,
+                        title = "Bohemian Rhapsody",
+                        artist = "Queen",
+                        album = "A Night at the Opera",
+                        duration = 354_000L,
+                        uri = "content://media/external/audio/media/1",
+                        artworkUri = null
+                    ),
+                    Song(
+                        id = 2L,
+                        title = "Imagine",
+                        artist = "John Lennon",
+                        album = "Imagine",
+                        duration = 183_000L,
+                        uri = "content://media/external/audio/media/2",
+                        artworkUri = null
+                    )
+                ),
+                currentSong = Song(
+                    id = 1L,
+                    title = "Bohemian Rhapsody",
+                    artist = "Queen",
+                    album = "A Night at the Opera",
+                    duration = 354_000L,
+                    uri = "content://media/external/audio/media/1",
+                    artworkUri = null
+                ),
+                isPlaying = true
+            ),
+            hasPermission = true,
+            onRequestPermission = {},
+            onQueryChanged = {},
+            onSongClick = {},
+            onTogglePlayPause = {},
+            onOpenPlayer = {},
+            onAddToPlaylistClick = {},
+            onCloseAddToPlaylistDialog = {},
+            onToggleSongInPlaylist = {},
+            onOpenCreatePlaylistDialog = {},
+            onCloseCreatePlaylistDialog = {},
+            onNewPlaylistNameChanged = {},
+            onCreatePlaylistAndAddSong = {},
+            onRequestDeleteSong = {},
+            onConfirmLegacyDelete = {},
+            onCancelDelete = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AddToPlaylistDialogPreview() {
+    VynilTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AddToPlaylistDialog(
+                song = Song(
+                    id = 1L,
+                    title = "Bohemian Rhapsody",
+                    artist = "Queen",
+                    album = "A Night at the Opera",
+                    duration = 354_000L,
+                    uri = "content://media/external/audio/media/1",
+                    artworkUri = null
+                ),
+                playlists = listOf(
+                    com.example.vynil.domain.model.Playlist(
+                        id = 1L,
+                        name = "Favoritas",
+                        description = "Minhas músicas preferidas",
+                        artworkUri = null,
+                        songCount = 15
+                    ),
+                    com.example.vynil.domain.model.Playlist(
+                        id = 2L,
+                        name = "Rock Clássico",
+                        description = "Os melhores do rock",
+                        artworkUri = null,
+                        songCount = 8
+                    )
+                ),
+                membership = mapOf(1L to true, 2L to false),
+                onTogglePlaylist = {},
+                onCreatePlaylist = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun AddToPlaylistDialogPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AddToPlaylistDialog(
+                song = Song(
+                    id = 1L,
+                    title = "Bohemian Rhapsody",
+                    artist = "Queen",
+                    album = "A Night at the Opera",
+                    duration = 354_000L,
+                    uri = "content://media/external/audio/media/1",
+                    artworkUri = null
+                ),
+                playlists = listOf(
+                    com.example.vynil.domain.model.Playlist(
+                        id = 1L,
+                        name = "Favoritas",
+                        description = "Minhas músicas preferidas",
+                        artworkUri = null,
+                        songCount = 15
+                    ),
+                    com.example.vynil.domain.model.Playlist(
+                        id = 2L,
+                        name = "Rock Clássico",
+                        description = "Os melhores do rock",
+                        artworkUri = null,
+                        songCount = 8
+                    )
+                ),
+                membership = mapOf(1L to true, 2L to false),
+                onTogglePlaylist = {},
+                onCreatePlaylist = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun CreatePlaylistDialogPreview() {
+    VynilTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CreatePlaylistDialog(
+                name = "Minha Playlist",
+                onNameChange = {},
+                onDismiss = {},
+                onConfirm = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0D0B12, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun CreatePlaylistDialogPreviewDark() {
+    VynilTheme(darkTheme = true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CreatePlaylistDialog(
+                name = "Minha Playlist",
+                onNameChange = {},
+                onDismiss = {},
+                onConfirm = {}
+            )
+        }
+    }
 }

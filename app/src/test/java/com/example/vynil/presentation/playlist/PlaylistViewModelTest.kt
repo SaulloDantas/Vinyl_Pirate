@@ -134,6 +134,7 @@ class PlaylistViewModelTest {
         assertEquals(listOf(Triple(10L, "Rock Nacional", null)), playlistRepository.updateCalls)
         assertEquals("Rock Nacional", viewModel.uiState.value.playlistName)
         assertFalse(viewModel.uiState.value.showEditPlaylistDialog)
+        assertEquals("Playlist atualizada.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -157,10 +158,12 @@ class PlaylistViewModelTest {
         viewModel.addSongToPlaylist(3L)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(listOf(1L, 2L, 3L), viewModel.uiState.value.songs.map { it.id })
+        assertEquals("Música adicionada à playlist.", viewModel.uiState.value.feedbackMessage)
 
         viewModel.removeSongFromPlaylist(1L)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(listOf(2L, 3L), viewModel.uiState.value.songs.map { it.id })
+        assertEquals("Música removida da playlist.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -168,11 +171,29 @@ class PlaylistViewModelTest {
         viewModel.openDeletePlaylistDialog()
         assertTrue(viewModel.uiState.value.showDeletePlaylistDialog)
 
-        viewModel.deletePlaylist()
+        var deleted = false
+        viewModel.deletePlaylist { deleted = true }
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(10L), playlistRepository.deletedIds)
         assertFalse(viewModel.uiState.value.showDeletePlaylistDialog)
+        assertTrue(deleted)
+        assertEquals("Playlist excluída.", viewModel.uiState.value.feedbackMessage)
+    }
+
+    @Test
+    fun `deletePlaylist so navega apos sucesso`() = runTest(dispatcher) {
+        playlistRepository.deleteError = IllegalStateException("falha")
+        viewModel.openDeletePlaylistDialog()
+        var deleted = false
+
+        viewModel.deletePlaylist { deleted = true }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(deleted)
+        assertTrue(viewModel.uiState.value.showDeletePlaylistDialog)
+        assertEquals("Não foi possível excluir a playlist.", viewModel.uiState.value.error)
+        assertEquals("Não foi possível excluir a playlist.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -190,6 +211,7 @@ class PlaylistViewModelTest {
         assertNull(viewModel.uiState.value.pendingDeleteSong)
         assertFalse(viewModel.uiState.value.showLegacyDeleteDialog)
         assertEquals(listOf(1L), viewModel.uiState.value.songs.map { it.id })
+        assertEquals("Música excluída do dispositivo.", viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
