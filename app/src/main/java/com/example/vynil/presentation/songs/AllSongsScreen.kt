@@ -8,7 +8,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,30 +29,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
@@ -74,12 +64,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vynil.domain.model.Song
+import com.example.vynil.presentation.common.EmptyState
 import com.example.vynil.presentation.common.MiniPlayerCard
+import com.example.vynil.presentation.common.SongListItem
+import com.example.vynil.presentation.common.SongMenuAction
 import com.example.vynil.presentation.common.FeedbackSnackbar
 import com.example.vynil.presentation.common.ScreenStateContent
 import com.example.vynil.presentation.common.ScreenStateKind
-import com.example.vynil.presentation.common.SongListItem
-import java.util.concurrent.TimeUnit
+import com.example.vynil.presentation.components.HeaderComponent
 
 @Composable
 fun AllSongsRoute(
@@ -159,7 +151,6 @@ fun AllSongsRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AllSongsScreen(
     uiState: AllSongsUiState,
@@ -182,135 +173,129 @@ fun AllSongsScreen(
     onFeedbackShown: () -> Unit = {}
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text("Todas as músicas", style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                text = "${uiState.songs.size} músicas no dispositivo",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp)
+        ) {
+            HeaderComponent(
+                title = "Todas as músicas",
+                subTitle = "${uiState.songs.size} músicas no dispositivo"
+            )
+            if (!hasPermission) {
+                EmptyState(
+                    icon = Icons.Default.MusicNote,
+                    title = "Permissão necessária",
+                    description = "Permita o acesso às suas músicas para montar sua biblioteca local.",
+                    actionLabel = "Conceder permissão",
+                    onAction = onRequestPermission,
+                    modifier = Modifier.fillMaxSize()
+                )
+                return@Column
+            }
+
+            OutlinedTextField(
+                value = uiState.query,
+                onValueChange = onQueryChanged,
+                label = { Text("Buscar música, artista ou álbum") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            when {
+                uiState.isLoading -> {
+                    ScreenStateContent(
+                        kind = ScreenStateKind.Loading,
+                        title = "Carregando músicas",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+
+                uiState.error != null -> {
+                    ScreenStateContent(
+                        kind = ScreenStateKind.Error,
+                        title = uiState.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+
+                uiState.filteredSongs.isEmpty() -> {
+                    ScreenStateContent(
+                        kind = ScreenStateKind.Empty,
+                        icon = Icons.Default.MusicNote,
+                        title = if (uiState.query.isBlank()) {
+                            "Nenhuma música encontrada"
+                        } else {
+                            "Nenhum resultado para a busca"
+                        },
+                        description = if (uiState.query.isBlank()) {
+                            "As músicas do seu dispositivo aparecerão aqui."
+                        } else {
+                            "Tente outro termo para encontrar sua música."
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 16.dp, top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(uiState.filteredSongs, key = { it.id }) { song ->
+                            val isCurrentPlaying =
+                                uiState.currentSong?.id == song.id && uiState.isPlaying
+                            SongListItem(
+                                song = song,
+                                isPlaying = isCurrentPlaying,
+                                onClick = { onSongClick(song) },
+                                menuActions = listOf(
+                                    SongMenuAction(
+                                        label = "Adicionar à playlist",
+                                        onClick = { onAddToPlaylistClick(song) }
+                                    ),
+                                    SongMenuAction(
+                                        label = "Excluir do celular",
+                                        destructive = true,
+                                        onClick = { onRequestDeleteSong(song) }
+                                    )
+                                )
                             )
                         }
                     }
-                )
-            },
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp)
-            ) {
-                if (!hasPermission) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text("Permissão necessária para listar suas músicas locais.")
-                        Spacer(modifier = Modifier.height(12.dp))
-                        ButtonComponent(
-                            text = "Conceder Permissão",
-                            onClick = onRequestPermission,
-                            fillWidth = false
-                        )
-                    }
-                    return@Column
-                }
-
-                OutlinedTextField(
-                    value = uiState.query,
-                    onValueChange = onQueryChanged,
-                    label = { Text("Buscar música, artista ou álbum") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                when {
-                    uiState.isLoading -> {
-                        ScreenStateContent(
-                            kind = ScreenStateKind.Loading,
-                            title = "Carregando músicas",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
-                    }
-
-                    uiState.error != null -> {
-                        ScreenStateContent(
-                            kind = ScreenStateKind.Error,
-                            title = uiState.error,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
-                    }
-
-                    uiState.filteredSongs.isEmpty() -> {
-                        ScreenStateContent(
-                            kind = ScreenStateKind.Empty,
-                            icon = Icons.Default.MusicNote,
-                            title = if (uiState.query.isBlank()) {
-                                "Nenhuma música encontrada"
-                            } else {
-                                "Nenhum resultado para a busca"
-                            },
-                            description = if (uiState.query.isBlank()) {
-                                "As músicas do seu dispositivo aparecerão aqui."
-                            } else {
-                                "Tente outro termo para encontrar sua música."
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(bottom = 16.dp, top = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            items(uiState.filteredSongs, key = { it.id }) { song ->
-                                val isCurrentPlaying =
-                                    uiState.currentSong?.id == song.id && uiState.isPlaying
-                                AllSongRow(
-                                    song = song,
-                                    isPlaying = isCurrentPlaying,
-                                    onClick = { onSongClick(song) },
-                                    onAddToPlaylist = { onAddToPlaylistClick(song) },
-                                    onDeleteFromDevice = { onRequestDeleteSong(song) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (uiState.currentSong != null) {
-                    MiniPlayerCard(
-                        song = uiState.currentSong,
-                        isPlaying = uiState.isPlaying,
-                        onTogglePlayPause = onTogglePlayPause,
-                        onOpenPlayer = onOpenPlayer,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
                 }
             }
+
+            val currentSong = uiState.currentSong
+            var lastSong by remember { mutableStateOf<Song?>(null) }
+            if (currentSong != null) lastSong = currentSong
+            AnimatedVisibility(
+                visible = currentSong != null,
+                enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
+            ) {
+                val song = currentSong ?: lastSong ?: return@AnimatedVisibility
+                MiniPlayerCard(
+                    song = song,
+                    isPlaying = uiState.isPlaying,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onOpenPlayer = onOpenPlayer,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
         }
+
         FeedbackSnackbar(
             message = uiState.feedbackMessage,
             onMessageShown = onFeedbackShown,
@@ -362,87 +347,6 @@ fun AllSongsScreen(
             }
         )
     }
-}
-
-@Composable
-private fun AllSongRow(
-    song: Song,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    onAddToPlaylist: () -> Unit,
-    onDeleteFromDevice: () -> Unit
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    SongListItem(
-        title = song.title,
-        subtitle = "${song.artist} • ${song.album}",
-        isPlaying = isPlaying,
-        onClick = onClick,
-        leading = {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = if (isPlaying) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        trailing = {
-            Text(
-                text = formatDuration(song.duration),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Opções da música"
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Adicionar à playlist") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onAddToPlaylist()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Excluir do celular") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onDeleteFromDevice()
-                        }
-                    )
-                }
-            }
-        }
-    )
 }
 
 @Composable
@@ -551,14 +455,6 @@ private fun CreatePlaylistDialog(
                 fillWidth = false
             )
         }
-    )
-}
-
-private fun formatDuration(durationMs: Long): String {
-    val safe = durationMs.coerceAtLeast(0L)
-    return "%d:%02d".format(
-        TimeUnit.MILLISECONDS.toMinutes(safe),
-        TimeUnit.MILLISECONDS.toSeconds(safe) % 60
     )
 }
 

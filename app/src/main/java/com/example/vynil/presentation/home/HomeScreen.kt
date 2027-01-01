@@ -6,6 +6,11 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,16 +34,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +53,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -65,13 +66,15 @@ import com.example.vynil.core.designsystem.components.buttons.ButtonComponent
 import com.example.vynil.core.designsystem.components.buttons.SecondaryButtonComponent
 import com.example.vynil.core.designsystem.components.fields.VynilInputField
 import com.example.vynil.core.designsystem.theme.VynilTheme
+import com.example.vynil.presentation.common.EmptyState
+import com.example.vynil.presentation.common.LoadingState
 import com.example.vynil.presentation.common.MiniPlayerCard
 import com.example.vynil.presentation.common.SongListItem
 import com.example.vynil.presentation.common.ScreenStateContent
 import com.example.vynil.presentation.common.ScreenStateKind
 import com.example.vynil.domain.model.Playlist
 import com.example.vynil.domain.model.Song
-import java.util.concurrent.TimeUnit
+import com.example.vynil.presentation.components.HeaderComponent
 
 @Composable
 fun HomeRoute(
@@ -163,47 +166,27 @@ fun HomeScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp)
                 ) {
             // Header
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Vinyl Pirate",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Sua música local no seu estilo",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            HeaderComponent(
+                title = "Vinyl Pirate",
+                subTitle = "Sua música local no seu estilo",
+                iconAction = Icons.Default.Settings,
+                onAction = onNavigateToSettings,
+                actionContentDescription = "Configurações"
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             if (!hasPermission) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Permissão necessária para listar suas músicas locais.")
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ButtonComponent(
-                        text = "Conceder Permissão",
-                        onClick = onRequestPermission,
-                        fillWidth = false
-                    )
-                }
-            } else if (uiState.isLoading) {
-                ScreenStateContent(
-                    kind = ScreenStateKind.Loading,
-                    title = "Carregando músicas",
-                    modifier = Modifier.fillMaxSize(),
+                EmptyState(
+                    icon = Icons.Default.MusicNote,
+                    title = "Permissão necessária",
+                    description = "Permita o acesso às suas músicas para montar sua biblioteca local.",
+                    actionLabel = "Conceder permissão",
+                    onAction = onRequestPermission,
+                    modifier = Modifier.fillMaxSize()
                 )
+            } else if (uiState.isLoading) {
+                LoadingState()
             } else {
                 uiState.error?.let { error ->
                     ScreenStateContent(
@@ -293,9 +276,9 @@ fun HomeScreen(
                         }
                     } else {
                         items(uiState.recentSongs, key = { it.id }) { song ->
-                            SongRowItem(
+                            SongListItem(
                                 song = song,
-                                isPlayingThisSong = uiState.currentSong?.id == song.id && uiState.isPlaying,
+                                isPlaying = uiState.currentSong?.id == song.id && uiState.isPlaying,
                                 onClick = { onSongClick(song) }
                             )
                         }
@@ -304,9 +287,17 @@ fun HomeScreen(
             }
             }
 
-            if (uiState.currentSong != null) {
+            val currentSong = uiState.currentSong
+            var lastSong by remember { mutableStateOf<Song?>(null) }
+            if (currentSong != null) lastSong = currentSong
+            AnimatedVisibility(
+                visible = currentSong != null,
+                enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
+            ) {
+                val song = currentSong ?: lastSong ?: return@AnimatedVisibility
                 MiniPlayerCard(
-                    song = uiState.currentSong,
+                    song = song,
                     isPlaying = uiState.isPlaying,
                     onTogglePlayPause = onTogglePlayPause,
                     onOpenPlayer = onNavigateToPlayer,
@@ -409,43 +400,6 @@ private fun PlaylistCard(playlist: Playlist, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SongRowItem(
-    song: Song,
-    isPlayingThisSong: Boolean,
-    onClick: () -> Unit
-) {
-    SongListItem(
-        title = song.title,
-        subtitle = "${song.artist} • ${song.album}",
-        isPlaying = isPlayingThisSong,
-        onClick = onClick,
-        leading = {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = if (isPlayingThisSong) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        trailing = {
-            Text(
-                text = formatDuration(song.duration),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    )
-}
-
-@Composable
 private fun CreatePlaylistDialog(
     nameValue: String,
     descValue: String,
@@ -502,13 +456,6 @@ private fun CreatePlaylistDialog(
             )
         }
     )
-}
-
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = TimeUnit.MILLISECONDS.toSeconds(durationMs.coerceAtLeast(0L))
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
 }
 
 @Preview(showBackground = true)
