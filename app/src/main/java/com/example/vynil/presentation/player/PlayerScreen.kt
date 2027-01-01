@@ -2,6 +2,12 @@ package com.example.vynil.presentation.player
 
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -40,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,6 +65,7 @@ import com.example.vynil.core.designsystem.theme.VinylGroove
 import com.example.vynil.presentation.common.ScreenStateContent
 import com.example.vynil.presentation.common.ScreenStateKind
 import com.example.vynil.domain.model.Song
+import com.example.vynil.presentation.components.HeaderComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -100,21 +105,10 @@ fun PlayerScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Voltar"
-                )
-            }
-            Text(
-                text = "Tocando agora",
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
+        HeaderComponent(
+            title = "Tocando agora",
+            onBack = onBackClick
+        )
 
         if (song == null) {
             ScreenStateContent(
@@ -245,15 +239,17 @@ fun PlayerScreen(
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary
             ) {
-                Icon(
-                    imageVector = if (uiState.isPlaying) {
-                        Icons.Default.Pause
-                    } else {
-                        Icons.Default.PlayArrow
-                    },
-                    contentDescription = if (uiState.isPlaying) "Pausar" else "Reproduzir",
-                    modifier = Modifier.size(32.dp)
-                )
+                AnimatedContent(
+                    targetState = uiState.isPlaying,
+                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.9f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.9f)) },
+                    label = "playerPlayPause"
+                ) { playing ->
+                    Icon(
+                        imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (playing) "Pausar" else "Reproduzir",
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
 
             IconButton(onClick = onSkipNext) {
