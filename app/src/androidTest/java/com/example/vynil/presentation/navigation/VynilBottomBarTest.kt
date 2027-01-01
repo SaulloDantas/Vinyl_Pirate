@@ -25,7 +25,7 @@ class VynilBottomBarTest {
 
         composeRule.setContent {
             VynilTheme {
-                VynilBottomBar(
+                BottomBar(
                     currentRoute = VynilDestination.PLAYLISTS,
                     onNavigate = { selectedRoute = it }
                 )

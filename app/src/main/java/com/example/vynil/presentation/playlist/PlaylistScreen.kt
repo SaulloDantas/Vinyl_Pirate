@@ -11,6 +11,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,20 +42,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -58,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +71,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -93,6 +92,7 @@ import com.example.vynil.core.designsystem.components.fields.VynilInputField
 import com.example.vynil.presentation.common.FeedbackSnackbar
 import com.example.vynil.presentation.common.ScreenStateContent
 import com.example.vynil.presentation.common.ScreenStateKind
+import com.example.vynil.presentation.components.HeaderComponent
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -101,6 +101,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.vynil.core.widget.VynilHomeWidgetProvider
 import com.example.vynil.domain.model.Song
 import com.example.vynil.presentation.common.SongListItem
+import com.example.vynil.presentation.common.SongMenuAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -273,81 +274,72 @@ fun PlaylistScreen(
                     .padding(horizontal = 16.dp)
             ) {
             // Navigation Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Voltar"
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isCustomPlaylist) {
-                        IconButton(onClick = onAddSongsClick) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Adicionar músicas",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    var menuExpanded by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Mais opções"
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            if (isCustomPlaylist) {
-                                DropdownMenuItem(
-                                    text = { Text("Editar playlist") },
-                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onEditPlaylistClick()
-                                    }
+            HeaderComponent(
+                title = "Playlist",
+                onBack = onBackClick,
+                actions = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isCustomPlaylist) {
+                            IconButton(onClick = onAddSongsClick) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Adicionar músicas",
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text("Adicionar widget à tela inicial") },
-                                leadingIcon = { Icon(Icons.Default.Widgets, contentDescription = null) },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRequestPinWidget()
+                        }
+
+                        var menuExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "Mais opções"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                if (isCustomPlaylist) {
+                                    DropdownMenuItem(
+                                        text = { Text("Editar playlist") },
+                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onEditPlaylistClick()
+                                        }
+                                    )
                                 }
-                            )
-                            if (isCustomPlaylist) {
                                 DropdownMenuItem(
-                                    text = { Text("Excluir playlist", color = MaterialTheme.colorScheme.error) },
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    },
+                                    text = { Text("Adicionar widget à tela inicial") },
+                                    leadingIcon = { Icon(Icons.Default.Widgets, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
-                                        onDeletePlaylistClick()
+                                        onRequestPinWidget()
                                     }
                                 )
+                                if (isCustomPlaylist) {
+                                    DropdownMenuItem(
+                                        text = { Text("Excluir playlist", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onDeletePlaylistClick()
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
+            )
 
             if (!hasPermission) {
                 Column(
@@ -450,22 +442,23 @@ fun PlaylistScreen(
                             ) { index, song ->
                                 val isCurrentPlaying =
                                     uiState.currentSong?.id == song.id && uiState.isPlaying
-                                SpotifySongRowItem(
-                                    index = index + 1,
+                                SongListItem(
                                     song = song,
                                     isPlaying = isCurrentPlaying,
                                     onClick = { onSongClick(song) },
-                                    menuItems = buildList {
+                                    leadingIndex = index + 1,
+                                    showDuration = false,
+                                    menuActions = buildList {
                                         if (isCustomPlaylist) {
                                             add(
-                                                SongMenuItem(
+                                                SongMenuAction(
                                                     label = "Remover da playlist",
                                                     onClick = { onRemoveSongFromPlaylist(song.id) }
                                                 )
                                             )
                                         }
                                         add(
-                                            SongMenuItem(
+                                            SongMenuAction(
                                                 label = "Excluir do celular",
                                                 destructive = true,
                                                 onClick = { onRequestDeleteSong(song) }
@@ -480,9 +473,17 @@ fun PlaylistScreen(
             }
         }
 
-            if (uiState.currentSong != null) {
+            val currentSong = uiState.currentSong
+            var lastSong by remember { mutableStateOf<Song?>(null) }
+            if (currentSong != null) lastSong = currentSong
+            AnimatedVisibility(
+                visible = currentSong != null,
+                enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
+            ) {
+                val song = currentSong ?: lastSong ?: return@AnimatedVisibility
                 com.example.vynil.presentation.common.MiniPlayerCard(
-                    song = uiState.currentSong,
+                    song = song,
                     isPlaying = uiState.isPlaying,
                     onTogglePlayPause = onTogglePlayPause,
                     onOpenPlayer = onOpenPlayer,
@@ -648,74 +649,6 @@ private fun HeaderSection(
         Spacer(modifier = Modifier.height(12.dp))
     }
 }
-
-private data class SongMenuItem(
-    val label: String,
-    val destructive: Boolean = false,
-    val onClick: () -> Unit
-)
-
-@Composable
-private fun SpotifySongRowItem(
-    index: Int,
-    song: Song,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    menuItems: List<SongMenuItem> = emptyList()
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    SongListItem(
-        title = song.title,
-        subtitle = "${song.artist} • ${formatDuration(song.duration)}",
-        isPlaying = isPlaying,
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = 4.dp),
-        leading = {
-            Text(
-                text = index.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(28.dp)
-            )
-        },
-        trailing = {
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Opções",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    menuItems.forEach { item ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = item.label,
-                                    color = if (item.destructive) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                item.onClick()
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    )
-}
-
 
 @Composable
 private fun PlaylistArtwork(
